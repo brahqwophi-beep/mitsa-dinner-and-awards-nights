@@ -1,0 +1,1 @@
+window.MITSA_CONFIG={SUPABASE_URL:'https://rqcqstwdbdktnglyyrtr.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_F7wDLzqNVFv-iL1DseHq1Q_67G0O9oP'};
