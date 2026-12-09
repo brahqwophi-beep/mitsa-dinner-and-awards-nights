@@ -92,7 +92,7 @@ async function loadAll(){
  cats.splice(0,cats.length,...c.data.map(k=>({n:k.name,s:k.section,t:k.tagline||''})));
  people.splice(0,people.length,...p.data.map(x=>({code:x.code,name:x.name,cat:x.category,section:(c.data.find(k=>k.name===x.category)||{}).section,bio:x.bio||'',photo:x.photo||'',votes:x.votes})))}
 async function loadRole(){const {data:{session}}=await sb.auth.getSession();role=null;if(session){const {data}=await sb.from('admins').select('role').eq('user_id',session.user.id).maybeSingle();role=data?data.role:null}}
-async function loadPays(){const {data}=await sb.from('payments').select('*').order('created_at',{ascending:false}).limit(50);pays.splice(0,pays.length,...(data||[]).map(x=>({ref:x.ref,phone:x.phone,gh:+x.amount,st:x.status})))}
+async function loadPays(){const {data}=await sb.from('payments').select('*').order('created_at',{ascending:false}).limit(50);pays.splice(0,pays.length,...(data||[]).map(x=>({ref:x.ref,phone:x.phone,gh:+x.amount,st:x.status,section:x.section})))}
 async function uploadPhoto(code){const blob=await (await fetch(photoData)).blob(),path=code+'-'+Date.now()+'.jpg';
  const {error}=await sb.storage.from('photos').upload(path,blob,{contentType:'image/jpeg'});if(error)throw error;return sb.storage.from('photos').getPublicUrl(path).data.publicUrl}
 
@@ -138,7 +138,7 @@ function gate(){$('#app').innerHTML=`<div class="box frm" style="max-width:360px
   if(error)return $('#er').textContent='Wrong email or password.';
   await loadRole();if(!role){await sb.auth.signOut();return $('#er').textContent='This account has no staff access.'}route()};
  $('#lg').onclick=go;$('#pw').onkeydown=e=>{if(e.key==='Enter')go()};$('#em').focus()}
-async function admin(){if(role==='agent')return $('#app').innerHTML='<div class="box"><p>This is an agent account. Use the <a href="#agent">Agent</a> page.</p></div>';if(role!=='admin')return gate();await loadPays();
+async function admin(){if(role==='agent')return $('#app').innerHTML='<div class="box"><p>This is an agent account. Use the <a href="#agent">Agent</a> page.</p></div>';if(role!=='admin')return gate();await loadPays();const {data:mb}=await sb.rpc('money_by_section');const mm=k=>(mb||[]).find(x=>x.sec===k)||{paid:0,pending:0,votes_total:0};
  const paid=pays.filter(p=>p.st==='paid'),amt=paid.reduce((s,p)=>s+p.gh,0),max=Math.max(1,...people.map(p=>p.votes));
  shell('d',`<h2>Dashboard</h2><div class="stats">
  <div class="stat"><span>Total votes</span><b>${people.reduce((s,p)=>s+p.votes,0).toLocaleString()}</b></div>
@@ -149,9 +149,12 @@ async function admin(){if(role==='agent')return $('#app').innerHTML='<div class=
  <label>Email<input id="ce" type="email" value="${esc(cinfo.email)}"></label><label>Phone<input id="cp" type="tel" value="${esc(cinfo.phone)}"></label><p class="err" id="er3"></p><button class="btn sm" id="cbs">Save contact details</button></div>
  <div class="box frm"><h3>Other ways to vote</h3><p class="mut" style="margin-top:0">Shown on the Voting packages page. Add vote desk locations or your voting code.</p><textarea id="ow" rows="5" style="width:100%;padding:9px;border:1px solid var(--line);border-radius:10px;font:inherit"></textarea><button class="btn sm" id="owb" style="margin-top:8px">Save text</button></div>
  <div class="box frm"><h3>Voting schedule</h3><label>Start date and time<input type="datetime-local" id="vs1"></label><label>End date and time<input type="datetime-local" id="vs2"></label><p class="err" id="er"></p><button class="btn" id="vsb">Save schedule</button></div>
+ <div class="box"><h3>Money by section</h3><p class="mut" style="margin-top:0">Paid votes only. Pending payments are not counted as money received.</p><div class="scroll"><table><tr><th>Section<th>Votes<th>Paid (GH₵)<th>Pending (GH₵)</tr>
+ ${['Pageantry','Awards'].map(k=>`<tr><td>${k}<td>${(+mm(k).votes_total).toLocaleString()}<td>${(+mm(k).paid).toLocaleString()}<td>${(+mm(k).pending).toLocaleString()}</tr>`).join('')}
+ <tr><td><b>Total</b><td><b>${(+mm('Pageantry').votes_total+ +mm('Awards').votes_total).toLocaleString()}</b><td><b>${(+mm('Pageantry').paid+ +mm('Awards').paid).toLocaleString()}</b><td><b>${(+mm('Pageantry').pending+ +mm('Awards').pending).toLocaleString()}</b></tr></table></div></div>
  <div class="box"><h3>Votes per contestant</h3>${people.map(p=>`<div class="rr"><span>${esc(p.code)}</span><div class="bar"><i style="width:${p.votes/max*100}%"></i></div><b>${p.votes}</b></div>`).join('')}</div>
- <div class="box"><h3>Recent payments</h3><div class="scroll"><table><tr><th>Reference<th>Phone<th>GH₵<th>Status</tr>
- ${pays.map(p=>`<tr><td>${p.ref}<td>${p.phone}<td>${p.gh}<td><span class="pill ${p.st==='paid'?'':'p'}">${p.st==='paid'?'Paid':'Pending'}</span></tr>`).join('')}</table></div></div>`);
+ <div class="box"><h3>Recent payments</h3><div class="scroll"><table><tr><th>Reference<th>Phone<th>Section<th>GH₵<th>Status</tr>
+ ${pays.map(p=>`<tr><td>${p.ref}<td>${p.phone}<td>${esc(p.section||'')}<td>${p.gh}<td><span class="pill ${p.st==='paid'?'':'p'}">${p.st==='paid'?'Paid':'Pending'}</span></tr>`).join('')}</table></div></div>`);
  $('#cbs').onclick=async()=>{const e=$('#ce').value.trim(),p=$('#cp').value.trim();
   if(e&&!/^\S+@\S+\.\S+$/.test(e))return $('#er3').textContent='Enter a valid email address.';
   if(p&&p.replace(/\D/g,'').length<9)return $('#er3').textContent='Enter a valid phone number.';
