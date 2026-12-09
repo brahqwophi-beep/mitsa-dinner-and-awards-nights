@@ -228,17 +228,34 @@ function agent(){if(!role)return gate();
   const {data,error}=await sb.rpc('agent_vote',{p_code:code,p_votes:v,p_phone:ph,p_agent:$('#ag').value.trim()});
   if(error)return $('#er').textContent=error.message;
   alog.unshift({ph,code,v,st:data.status});await loadAll();toast(v+' votes recorded for '+x.name);agent()}}
+async function callPay(body){const {data:{session}}=await sb.auth.getSession(),c=window.MITSA_CONFIG;
+ try{const r=await fetch(c.SUPABASE_URL+'/functions/v1/pay',{method:'POST',headers:{'Content-Type':'application/json','apikey':c.SUPABASE_ANON_KEY,'Authorization':'Bearer '+(session?session.access_token:c.SUPABASE_ANON_KEY)},body:JSON.stringify(body)});return await r.json()}
+ catch(e){return {error:'No connection. Check your network and try again.'}}}
+async function payLive(p,v){const d=await callPay({action:'start',code:p.code,votes:v,phone:$('#ph').value,network:$('#nw').value});
+ if(d.error){$('#pay').disabled=false;return $('#er').textContent=d.error}
+ const ref=d.ref;let n=0,stop=false;
+ $('#sheet').innerHTML=`<h3>Approve the payment</h3><p id="wt">${esc(d.text||'A prompt was sent to your phone. Enter your Mobile Money PIN to approve it.')}</p>${d.status==='send_otp'?'<input id="otp" inputmode="numeric" placeholder="Code from your network" style="width:100%;padding:10px;margin:6px 0 10px;border:1px solid var(--line);border-radius:10px"><button class="btn" id="ob">Submit code</button>':''}
+ <p class="mut" id="ws">Waiting for confirmation. Keep this page open.</p><p class="mut">Ref ${esc(ref)}</p><button class="btn ghost" id="wc">Close</button>`;
+ $('#wc').onclick=()=>{stop=true;closeM()};
+ if($('#ob'))$('#ob').onclick=async()=>{const r=await callPay({action:'otp',ref,otp:$('#otp').value.trim()});$('#wt').textContent=r.error||r.text||'Code sent. Approve on your phone if asked.'};
+ const poll=async()=>{if(stop)return;n++;const r=await callPay({action:'status',ref});
+  if(r.status==='paid'){stop=true;await loadAll();closeM();toast(v+' votes added for '+p.name);return route()}
+  if(r.status==='failed'){stop=true;$('#ws').textContent='The payment did not go through. If money left your wallet, contact us with the reference below.';return}
+  if(n>=40){stop=true;$('#ws').textContent='Still waiting. If you approved, your votes will appear shortly.';return}
+  setTimeout(poll,7000)};
+ setTimeout(poll,8000)}
 function openVote(code){
  if(status()!=='open')return toast(status()==='soon'?'Voting opens '+fmt(sched.start)+'.':'Voting has closed.');
  const p=people.find(x=>x.code===code);
  $('#sheet').innerHTML=`<h3>Vote for ${esc(p.name)}</h3><p class="mut">${esc(p.cat)} · ${p.code}</p>
  <label>Package<select id="pk">${PKG.map(([g,v])=>`<option value="${g}">GH₵${g} for ${v} votes</option>`).join('')}</select></label>
- <label>Mobile Money number<input id="ph" inputmode="tel" placeholder="024 000 0000"></label><p class="err" id="er"></p>
+ <label>Mobile Money number<input id="ph" inputmode="tel" placeholder="024 000 0000"></label>
+ <label>Network<select id="nw"><option value="mtn">MTN</option><option value="telecel">Telecel</option><option value="airteltigo">AirtelTigo</option></select></label><p class="err" id="er"></p>
  <div class="row"><button class="btn ghost" onclick="closeM()">Cancel</button><button class="btn" id="pay">Pay and vote</button></div>`;
  $('#modal').classList.add('open');
  $('#pay').onclick=async()=>{const ph=$('#ph').value.replace(/\D/g,'');if(ph.length<10)return $('#er').textContent='Enter a 10-digit Mobile Money number.';
   const g=+$('#pk').value,v=PKG.find(a=>a[0]===g)[1];$('#pay').disabled=true;
-  const {data,error}=await sb.rpc('test_vote',{p_code:p.code,p_votes:v,p_phone:$('#ph').value});
+  if(!testMode)return payLive(p,v);const {data,error}=await sb.rpc('test_vote',{p_code:p.code,p_votes:v,p_phone:$('#ph').value});
   if(error){$('#pay').disabled=false;return $('#er').textContent=error.message}
   await loadAll();closeM();toast(v+' votes added for '+p.name+'. Ref '+data);route()}}
 function closeM(){$('#modal').classList.remove('open')}
