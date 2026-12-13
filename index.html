@@ -25,7 +25,7 @@ main{max-width:1180px;margin:0 auto;padding:12px}
 .hero{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column}
 .hero h1{font-size:clamp(1.6rem,7vw,2.4rem);color:var(--red)}.hero h1 em{color:#9a6b00;font-style:normal}
 .hero p{max-width:46ch;margin:0 0 8px}
-.hi{width:100%;max-width:520px;max-height:210px;object-fit:cover;object-position:60% 15%;border-radius:12px;margin:0 auto 12px}.lg{height:38px;width:auto;border-radius:50%}
+.hi{width:100%;max-width:560px;height:auto;border-radius:12px;margin:0 auto 8px;display:block}.enq{margin:0 0 12px;text-align:center;font-size:.9rem}.enq a{color:var(--red);font-weight:700;text-decoration:none}.lg{height:38px;width:auto;border-radius:50%}
 .cd{display:flex;gap:10px;margin:18px 0}.cd div{background:#f8e6e4;color:var(--red);border-radius:10px;padding:6px 10px;text-align:center;min-width:56px}.cd b{display:block;font-size:1.15rem}.cd span{font-size:.72rem}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
 .cat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;align-items:center;gap:14px;justify-content:space-between}
@@ -79,7 +79,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const PKG=[[5,5],[10,10],[20,20],[50,50],[100,100]];
 const sb=supabase.createClient(window.MITSA_CONFIG.SUPABASE_URL,window.MITSA_CONFIG.SUPABASE_ANON_KEY);
 const cats=[],people=[],pays=[],IMG={};
-let sched={start:Date.now(),end:Date.now()},ways='',cinfo={email:'',phone:''},role=null,price=1,testMode=true;
+let sched={start:Date.now(),end:Date.now()},ways='',cinfo={email:'',phone:'',enq:''},role=null,price=1,testMode=true,custom=false;
 let alog=[],q='',tick,editing=null,photoData='';
 const status=()=>{const n=Date.now();return n<sched.start?'soon':n<=sched.end?'open':'ended'};
 const fmt=ms=>new Date(ms).toLocaleString([],{dateStyle:'medium',timeStyle:'short'});
@@ -87,7 +87,8 @@ const loc=ms=>new Date(ms-new Date(ms).getTimezoneOffset()*6e4).toISOString().sl
 async function loadAll(){
  const [a,c,p]=await Promise.all([sb.from('settings').select('*').eq('id',1).single(),sb.from('categories').select('*').order('sort').order('name'),sb.from('contestants').select('*').order('code')]);
  const er=a.error||c.error||p.error;if(er)throw er;
- sched={start:new Date(a.data.start_at).getTime(),end:new Date(a.data.end_at).getTime()};ways=a.data.ways;cinfo={email:a.data.contact_email||'',phone:a.data.contact_phone||''};price=+a.data.price;testMode=a.data.test_mode;
+ sched={start:new Date(a.data.start_at).getTime(),end:new Date(a.data.end_at).getTime()};ways=a.data.ways;cinfo={email:a.data.contact_email||'',phone:a.data.contact_phone||'',enq:a.data.enquiry_numbers||''};price=+a.data.price;testMode=a.data.test_mode;custom=!!a.data.allow_custom;
+ PKG.splice(0,PKG.length,...((Array.isArray(a.data.packages)&&a.data.packages.length?a.data.packages:[5,10,20,50,100]).map(v=>[0,+v])));
  PKG.forEach(k=>k[0]=+(k[1]*price).toFixed(2));
  cats.splice(0,cats.length,...c.data.map(k=>({n:k.name,s:k.section,t:k.tagline||''})));
  people.splice(0,people.length,...p.data.map(x=>({code:x.code,name:x.name,cat:x.category,section:(c.data.find(k=>k.name===x.category)||{}).section,bio:x.bio||'',photo:x.photo||'',votes:x.votes})))}
@@ -102,8 +103,10 @@ function card(p){return `<div class="card">${(p.photo||IMG[p.code])?`<img class=
 function pkgBox(){return `<aside class="pkg"><h3>Voting packages</h3>${PKG.map(([g,v],i)=>`<label><span>GH₵${g}</span><span>${v} votes</span></label>`).join('')}
 <p class="mut" style="font-size:.85rem">GH₵1 per vote. Pick a package when you vote.</p></aside>`}
 
+function enqLine(){const n=(cinfo.enq||'').split(/[\/,]/).map(x=>x.trim()).filter(Boolean);if(!n.length)return '';
+ return `<p class="enq">For more sponsorship &amp; enquiry: ${n.map(x=>`<a href="tel:${esc(x.replace(/[^0-9+]/g,''))}">${esc(x)}</a>`).join(' / ')}<br><span class="mut">Follow us on Instagram, Facebook and X: uds_mitsa</span></p>`}
 function home(){
- $('#app').innerHTML=`<section class="hero"><img class="hi" src="static/hero.jpg" alt="Mr. MITSA, Miss MITSA and the award trophy"><h1>MITSA<br>Dinner and <em>Awards Night</em></h1>
+ $('#app').innerHTML=`<section class="hero"><img class="hi" src="static/hero-2027.jpg" alt="MITSA Dinner and Awards 2027 with the award trophy">${enqLine()}<h1>MITSA<br>Dinner and <em>Awards Night</em></h1>
  <p style="font-family:Playfair Display,serif;font-style:italic;font-size:1.3rem;margin:0 0 6px">Pageantry · Awards · Excellence</p>
  <p>Vote for your favourite contestants and nominees and be part of the celebration.</p>
  <p class="vs" id="vs"></p><div class="cd" id="cd"></div></section>`;
@@ -114,7 +117,7 @@ function home(){
   let d=Math.max(0,(st==='soon'?sched.start:sched.end)-Date.now());
   e.innerHTML=u.map(([n,s])=>{const v=Math.floor(d/s);d-=v*s;return `<div><b>${v}</b><span>${n}</span></div>`}).join('')};
  clearInterval(tick);t();tick=setInterval(t,1000)}
-function packages(){$('#app').innerHTML=`<h2>Voting packages</h2><div class="box">${PKG.map(([g,v])=>`<div class="rr" style="grid-template-columns:1fr auto"><span>GH₵${g}</span><b>${v} votes</b></div>`).join('')}
+function packages(){if(custom)return $('#app').innerHTML=`<h2>Voting</h2><div class="box"><p>Choose how many votes you want. Each vote costs GH₵${price}.</p><a class="btn sm" href="#pageantry">Vote in Pageantry</a> <a class="btn sm ghost" href="#awards">Vote in Awards</a></div>`;$('#app').innerHTML=`<h2>Voting packages</h2><div class="box">${PKG.map(([g,v])=>`<div class="rr" style="grid-template-columns:1fr auto"><span>GH₵${g}</span><b>${v} votes</b></div>`).join('')}
  <p class="mut">GH₵1 per vote. Pick a nominee, then choose a package.</p><a class="btn sm" href="#pageantry">Vote in Pageantry</a> <a class="btn sm ghost" href="#awards">Vote in Awards</a></div><div class="box"><h3>Other ways to vote</h3><p style="white-space:pre-line;margin:0">${esc(ways)}</p></div>`}
 function section(name){q='';
  $('#app').innerHTML=`<h2>${name}</h2><div class="search"><input id="q" placeholder="Search by code or name, e.g. MRM01" aria-label="Search contestants"><button class="btn sm" id="go">Search</button></div><div id="sl"></div>`;
@@ -145,21 +148,34 @@ async function admin(){if(role==='agent')return $('#app').innerHTML='<div class=
  <div class="stat"><span>Collected (GH₵)</span><b>${amt.toLocaleString()}</b></div>
  <div class="stat"><span>Contestants</span><b>${people.length}</b></div>
  <div class="stat"><span>Voting</span><b style="color:var(--ok)">${{open:'Open',soon:'Not started',ended:'Ended'}[status()]}</b></div></div>
+ <div class="box frm"><h3>Voting packages</h3><p class="mut" style="margin-top:0">The price per vote and the number of votes in each package. Used on the website and on USSD.</p>
+ <label>Price per vote (GHS)<input id="pp" type="number" min="0.01" step="0.01" value="${price}"></label>
+ <label>Votes in each package (separate with commas, up to 9)<input id="pv" value="${PKG.map(k=>k[1]).join(', ')}"></label>
+ <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="pc" ${custom?'checked':''} style="width:auto;margin:0"> Let voters type any number of votes (the packages are hidden)</label>
+ <p class="err" id="er4"></p><button class="btn sm" id="pkb">Save packages</button></div>
  <div class="box frm"><h3>Contact details</h3><p class="mut" style="margin-top:0">Shown on the Contact page.</p>
- <label>Email<input id="ce" type="email" value="${esc(cinfo.email)}"></label><label>Phone<input id="cp" type="tel" value="${esc(cinfo.phone)}"></label><p class="err" id="er3"></p><button class="btn sm" id="cbs">Save contact details</button></div>
+ <label>Email<input id="ce" type="email" value="${esc(cinfo.email)}"></label><label>Phone<input id="cp" type="tel" value="${esc(cinfo.phone)}"></label><label>Sponsorship and enquiry numbers (separate with /)<input id="cq" value="${esc(cinfo.enq||'')}" placeholder="+233 55 000 0000 / +233 54 000 0000"></label><p class="err" id="er3"></p><button class="btn sm" id="cbs">Save contact details</button></div>
  <div class="box frm"><h3>Other ways to vote</h3><p class="mut" style="margin-top:0">Shown on the Voting packages page. Add vote desk locations or your voting code.</p><textarea id="ow" rows="5" style="width:100%;padding:9px;border:1px solid var(--line);border-radius:10px;font:inherit"></textarea><button class="btn sm" id="owb" style="margin-top:8px">Save text</button></div>
  <div class="box frm"><h3>Voting schedule</h3><label>Start date and time<input type="datetime-local" id="vs1"></label><label>End date and time<input type="datetime-local" id="vs2"></label><p class="err" id="er"></p><button class="btn" id="vsb">Save schedule</button></div>
  <div class="box"><h3>Money by section</h3><p class="mut" style="margin-top:0">Paid votes only. Pending payments are not counted as money received.</p><div class="scroll"><table><tr><th>Section<th>Votes<th>Paid (GH₵)<th>Pending (GH₵)</tr>
  ${['Pageantry','Awards'].map(k=>`<tr><td>${k}<td>${(+mm(k).votes_total).toLocaleString()}<td>${(+mm(k).paid).toLocaleString()}<td>${(+mm(k).pending).toLocaleString()}</tr>`).join('')}
  <tr><td><b>Total</b><td><b>${(+mm('Pageantry').votes_total+ +mm('Awards').votes_total).toLocaleString()}</b><td><b>${(+mm('Pageantry').paid+ +mm('Awards').paid).toLocaleString()}</b><td><b>${(+mm('Pageantry').pending+ +mm('Awards').pending).toLocaleString()}</b></tr></table></div></div>
  <div class="box"><h3>Votes per contestant</h3>${people.map(p=>`<div class="rr"><span>${esc(p.code)}</span><div class="bar"><i style="width:${p.votes/max*100}%"></i></div><b>${p.votes}</b></div>`).join('')}</div>
- <div class="box"><h3>Recent payments</h3><div class="scroll"><table><tr><th>Reference<th>Phone<th>Section<th>GH₵<th>Status</tr>
+ <div class="box"><h3>Recent payments</h3><p class="mut" style="margin-top:0">A voter paid but the votes are missing? Tap the button to re-check pending payments with Paystack.</p><button class="btn sm ghost" id="rc">Check pending payments</button><div class="scroll"><table><tr><th>Reference<th>Phone<th>Section<th>GH₵<th>Status</tr>
  ${pays.map(p=>`<tr><td>${p.ref}<td>${p.phone}<td>${esc(p.section||'')}<td>${p.gh}<td><span class="pill ${p.st==='paid'?'':'p'}">${p.st==='paid'?'Paid':'Pending'}</span></tr>`).join('')}</table></div></div>`);
- $('#cbs').onclick=async()=>{const e=$('#ce').value.trim(),p=$('#cp').value.trim();
+ $('#rc').onclick=async()=>{$('#rc').disabled=true;const r=await callPay({action:'reconcile'});$('#rc').disabled=false;
+  if(r.error)return toast(r.error);await loadAll();toast(r.paid+' confirmed, '+r.failed+' failed, '+r.pending+' still pending');route()};
+ $('#pkb').onclick=async()=>{const pr=+$('#pp').value,list=$('#pv').value.split(',').map(x=>x.trim()).filter(Boolean).map(Number);
+  if(!(pr>0&&pr<=1000))return $('#er4').textContent='Enter a price per vote above 0.';
+  if(!list.length||list.length>9||list.some(n=>!Number.isInteger(n)||n<1||n>1000))return $('#er4').textContent='Enter 1 to 9 whole numbers between 1 and 1000, separated by commas.';
+  const pk=[...new Set(list)].sort((a,b)=>a-b);
+  const {error}=await sb.from('settings').update({price:pr,packages:pk,allow_custom:$('#pc').checked}).eq('id',1);if(error)return $('#er4').textContent=error.message;
+  await loadAll();toast('Packages saved');route()};
+ $('#cbs').onclick=async()=>{const e=$('#ce').value.trim(),p=$('#cp').value.trim(),qn=$('#cq').value.trim();
   if(e&&!/^\S+@\S+\.\S+$/.test(e))return $('#er3').textContent='Enter a valid email address.';
   if(p&&p.replace(/\D/g,'').length<9)return $('#er3').textContent='Enter a valid phone number.';
-  const {error}=await sb.from('settings').update({contact_email:e,contact_phone:p}).eq('id',1);if(error)return $('#er3').textContent=error.message;
-  cinfo={email:e,phone:p};$('#er3').textContent='';toast('Contact details saved')};
+  const {error}=await sb.from('settings').update({contact_email:e,contact_phone:p,enquiry_numbers:qn}).eq('id',1);if(error)return $('#er3').textContent=error.message;
+  cinfo={email:e,phone:p,enq:qn};$('#er3').textContent='';toast('Contact details saved')};
  $('#ow').value=ways;$('#owb').onclick=async()=>{const {error}=await sb.from('settings').update({ways:$('#ow').value}).eq('id',1);if(error)return toast('Could not save: '+error.message);ways=$('#ow').value;toast('Text saved')};
  $('#vs1').value=loc(sched.start);$('#vs2').value=loc(sched.end);
  $('#vsb').onclick=async()=>{const a=new Date($('#vs1').value).getTime(),b=new Date($('#vs2').value).getTime();
@@ -228,6 +244,9 @@ function agent(){if(!role)return gate();
   const {data,error}=await sb.rpc('agent_vote',{p_code:code,p_votes:v,p_phone:ph,p_agent:$('#ag').value.trim()});
   if(error)return $('#er').textContent=error.message;
   alog.unshift({ph,code,v,st:data.status});await loadAll();toast(v+' votes recorded for '+x.name);agent()}}
+function confirmScreen(p,v,ref){$('#sheet').innerHTML=`<h3>Vote confirmed</h3><p style="margin:0 0 10px">Paystack for MITSA Dinner and Awards Night payment service.</p>
+ <div class="box" style="margin:0 0 12px"><b>${v} vote${v>1?'s':''} for ${esc(p.name)}</b><br><span class="mut">Contestant number: ${esc(p.code)}</span><br><span class="mut">Reference: ${esc(ref)}</span></div><button class="btn" id="dn">Done</button>`;
+ $('#modal').classList.add('open');$('#dn').onclick=()=>{closeM();route()}}
 async function callPay(body){const {data:{session}}=await sb.auth.getSession(),c=window.MITSA_CONFIG;
  try{const r=await fetch(c.SUPABASE_URL+'/functions/v1/pay',{method:'POST',headers:{'Content-Type':'application/json','apikey':c.SUPABASE_ANON_KEY,'Authorization':'Bearer '+(session?session.access_token:c.SUPABASE_ANON_KEY)},body:JSON.stringify(body)});return await r.json()}
  catch(e){return {error:'No connection. Check your network and try again.'}}}
@@ -239,7 +258,7 @@ async function payLive(p,v){const d=await callPay({action:'start',code:p.code,vo
  $('#wc').onclick=()=>{stop=true;closeM()};
  if($('#ob'))$('#ob').onclick=async()=>{const r=await callPay({action:'otp',ref,otp:$('#otp').value.trim()});$('#wt').textContent=r.error||r.text||'Code sent. Approve on your phone if asked.'};
  const poll=async()=>{if(stop)return;n++;const r=await callPay({action:'status',ref});
-  if(r.status==='paid'){stop=true;await loadAll();closeM();toast(v+' votes added for '+p.name);return route()}
+  if(r.status==='paid'){stop=true;await loadAll();return confirmScreen(p,v,ref)}
   if(r.status==='failed'){stop=true;$('#ws').textContent='The payment did not go through. If money left your wallet, contact us with the reference below.';return}
   if(n>=40){stop=true;$('#ws').textContent='Still waiting. If you approved, your votes will appear shortly.';return}
   setTimeout(poll,7000)};
@@ -248,16 +267,17 @@ function openVote(code){
  if(status()!=='open')return toast(status()==='soon'?'Voting opens '+fmt(sched.start)+'.':'Voting has closed.');
  const p=people.find(x=>x.code===code);
  $('#sheet').innerHTML=`<h3>Vote for ${esc(p.name)}</h3><p class="mut">${esc(p.cat)} · ${p.code}</p>
- <label>Package<select id="pk">${PKG.map(([g,v])=>`<option value="${g}">GH₵${g} for ${v} votes</option>`).join('')}</select></label>
+ ${custom?'<label>Number of votes<input id="nv" type="number" min="1" max="1000" value="1" inputmode="numeric"></label><p class="mut" id="nvt"></p>':`<label>Package<select id="pk">${PKG.map(([g,v])=>`<option value="${g}">GH₵${g} for ${v} votes</option>`).join('')}</select></label>`}
  <label>Mobile Money number<input id="ph" inputmode="tel" placeholder="024 000 0000"></label>
  <label>Network<select id="nw"><option value="mtn">MTN</option><option value="telecel">Telecel</option><option value="airteltigo">AirtelTigo</option></select></label><p class="err" id="er"></p>
  <div class="row"><button class="btn ghost" onclick="closeM()">Cancel</button><button class="btn" id="pay">Pay and vote</button></div>`;
  $('#modal').classList.add('open');
+ if(custom){const u=()=>{const n=Math.floor(+$('#nv').value);$('#nvt').textContent=n>=1?'You will pay GH₵'+(n*price).toFixed(2):''};$('#nv').oninput=u;u()}
  $('#pay').onclick=async()=>{const ph=$('#ph').value.replace(/\D/g,'');if(ph.length<10)return $('#er').textContent='Enter a 10-digit Mobile Money number.';
-  const g=+$('#pk').value,v=PKG.find(a=>a[0]===g)[1];$('#pay').disabled=true;
+  const v=custom?Math.floor(+$('#nv').value):PKG.find(a=>a[0]===+$('#pk').value)[1];if(!(v>=1&&v<=1000))return $('#er').textContent='Enter a number of votes between 1 and 1000.';$('#pay').disabled=true;
   if(!testMode)return payLive(p,v);const {data,error}=await sb.rpc('test_vote',{p_code:p.code,p_votes:v,p_phone:$('#ph').value});
   if(error){$('#pay').disabled=false;return $('#er').textContent=error.message}
-  await loadAll();closeM();toast(v+' votes added for '+p.name+'. Ref '+data);route()}}
+  await loadAll();confirmScreen(p,v,data)}}
 function closeM(){$('#modal').classList.remove('open')}
 $('#modal').onclick=e=>{if(e.target.id==='modal')closeM()};
 
