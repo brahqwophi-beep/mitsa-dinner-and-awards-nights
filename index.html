@@ -22,10 +22,10 @@ nav a.on,.side a.on{background:#f8e6e4;color:var(--red)}nav a{padding:6px 10px!i
 .btn:hover{background:var(--red2)}.btn.gold{background:var(--gold);color:#3a1a00}.btn.sm{padding:7px 14px;font-size:.9rem}
 .btn.ghost{background:transparent;color:var(--red);border:1.5px solid var(--red)}
 main{max-width:1180px;margin:0 auto;padding:12px}
-.hero{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column}
+.hero{background:#fff;border:1px solid var(--line);border-radius:16px;padding:0 0 16px;display:flex;flex-direction:column;overflow:hidden}.hero>:not(.hi){margin-left:16px;margin-right:16px}body.home .lg,body.home .logo{display:none}
 .hero h1{font-size:clamp(1.6rem,7vw,2.4rem);color:var(--red)}.hero h1 em{color:#9a6b00;font-style:normal}
 .hero p{max-width:46ch;margin:0 0 8px}
-.hi{width:100%;max-width:560px;height:auto;border-radius:12px;margin:0 auto 8px;display:block}.enq{margin:0 0 12px;text-align:center;font-size:.9rem}.enq a{color:var(--red);font-weight:700;text-decoration:none}.lg{height:38px;width:auto;border-radius:50%}
+.hi{width:100%;max-width:none;height:auto;border-radius:0;margin:0 0 12px;display:block}.enq{margin:0 0 12px;text-align:center;font-size:.9rem}.enq a{color:var(--red);font-weight:700;text-decoration:none}.lg{height:38px;width:auto;border-radius:50%}
 .cd{display:flex;gap:10px;margin:18px 0}.cd div{background:#f8e6e4;color:var(--red);border-radius:10px;padding:6px 10px;text-align:center;min-width:56px}.cd b{display:block;font-size:1.15rem}.cd span{font-size:.72rem}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
 .cat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;align-items:center;gap:14px;justify-content:space-between}
@@ -106,7 +106,7 @@ function pkgBox(){return `<aside class="pkg"><h3>Voting packages</h3>${PKG.map((
 function enqLine(){const n=(cinfo.enq||'').split(/[\/,]/).map(x=>x.trim()).filter(Boolean);if(!n.length)return '';
  return `<p class="enq">For more sponsorship &amp; enquiry: ${n.map(x=>`<a href="tel:${esc(x.replace(/[^0-9+]/g,''))}">${esc(x)}</a>`).join(' / ')}<br><span class="mut">Follow us on Instagram, Facebook and X: uds_mitsa</span></p>`}
 function home(){
- $('#app').innerHTML=`<section class="hero"><img class="hi" src="static/hero-2027.jpg" alt="MITSA Dinner and Awards 2027 with the award trophy">${enqLine()}<h1>MITSA<br>Dinner and <em>Awards Night</em></h1>
+ $('#app').innerHTML=`<section class="hero"><img class="hi" src="static/hero-2027.jpg" alt="MITSA Dinner and Awards 2027 with the award trophy">${enqLine()}
  <p style="font-family:Playfair Display,serif;font-style:italic;font-size:1.3rem;margin:0 0 6px">Pageantry · Awards · Excellence</p>
  <p>Vote for your favourite contestants and nominees and be part of the celebration.</p>
  <p class="vs" id="vs"></p><div class="cd" id="cd"></div></section>`;
@@ -296,7 +296,7 @@ function about(){$('#app').innerHTML=`<h2>About the event</h2><div class="box"><
 <h3>How to vote</h3><ol><li>Find a contestant by name or code.</li><li>Press Vote now and choose a package.</li><li>Pay with Mobile Money.</li><li>Your votes are added and counted in the results.</li></ol></div>`}
 function contact(){const e=cinfo.email,p=cinfo.phone;
  $('#app').innerHTML=`<h2>Contact</h2><div class="box"><p>Questions about voting or payments? Get in touch.</p>${e||p?`<p>${e?`<b>Email:</b> <a href="mailto:${esc(e)}">${esc(e)}</a>`:''}${e&&p?'<br>':''}${p?`<b>Phone:</b> <a href="tel:${esc(p.replace(/[^0-9+]/g,''))}">${esc(p)}</a>`:''}</p>`:'<p class="mut">Contact details will be added soon.</p>'}</div>`}
-async function route(){const h=(location.hash||'#home').slice(1);const ft=document.querySelector('footer');if(ft)ft.textContent=testMode?'Test mode: no real payments are taken yet.':'MITSA, celebrating excellence.';$('#nav').classList.remove('open');$('#mb').setAttribute('aria-expanded','false');document.body.classList.toggle('adm',h==='admin');
+async function route(){const h=(location.hash||'#home').slice(1);document.body.classList.toggle('home',h==='home');const ft=document.querySelector('footer');if(ft)ft.textContent=testMode?'Test mode: no real payments are taken yet.':'MITSA, celebrating excellence.';$('#nav').classList.remove('open');$('#mb').setAttribute('aria-expanded','false');document.body.classList.toggle('adm',h==='admin');
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
  if(['home','results','pageantry','awards','progress','contact'].includes(h)){try{await loadAll()}catch(e){}}
  ({progress,agent,packages,about,contact,home,pageantry:()=>section('Pageantry'),awards:()=>section('Awards'),results,admin,'admin-contestants':adminC}[h]||home)()}
